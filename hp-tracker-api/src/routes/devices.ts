@@ -39,6 +39,24 @@ devicesRoute.post('/register', async (c) => {
   return c.json({ deviceId, deviceName, token }, 201)
 })
 
+devicesRoute.delete('/me', async (c) => {
+  const auth = c.req.header('Authorization') ?? '';
+  const token = auth.replace(/^Bearer\s+/i, '').trim();
+  if (!token) return c.json({ error: 'Token tidak ada' }, 401);
+
+  const device = await c.env.DB
+    .prepare('SELECT id FROM devices WHERE token = ?')
+    .bind(token)
+    .first<{ id: string | number }>();
+
+  if (!device) return c.json({ ok: true, message: 'Perangkat sudah tidak ada' });
+
+  await c.env.DB.prepare('DELETE FROM location_logs WHERE device_id = ?').bind(device.id).run();
+  await c.env.DB.prepare('DELETE FROM devices WHERE id = ?').bind(device.id).run();
+
+  return c.json({ ok: true });
+});
+
 // GET /api/devices?email=...
 devicesRoute.get('/', async (c) => {
   const email = c.req.query('email')?.trim().toLowerCase()
